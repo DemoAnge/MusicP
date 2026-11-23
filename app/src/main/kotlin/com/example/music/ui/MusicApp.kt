@@ -53,8 +53,6 @@ import com.example.music.ui.lockscreen.LockScreenAuthScreen
 import com.example.music.ui.lockscreen.LockScreenAuthViewModel
 import com.example.music.ui.nowplaying.NowPlayingScreen
 import com.example.music.ui.search.SearchScreen
-import com.example.music.ui.search.YouTubePlaybackDock
-import com.example.music.ui.search.YouTubeSessionViewModel
 import com.example.music.ui.settings.SettingsScreen
 import com.example.music.ui.voice.VoiceEvent
 import com.example.music.ui.voice.findComponentActivity
@@ -79,15 +77,12 @@ private object Destinations {
 fun MusicApp(
     playerBarViewModel: PlayerBarViewModel = hiltViewModel(),
     lockScreenAuthViewModel: LockScreenAuthViewModel = hiltViewModel(),
-    youtubeSession: YouTubeSessionViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
     val playerState by playerBarViewModel.playerState.collectAsStateWithLifecycle()
-    val youtubeUrl by youtubeSession.pageUrl.collectAsStateWithLifecycle()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
     val onNowPlaying = current?.route == Destinations.NowPlaying
-    val onSearch = current?.route == Destinations.Search
     val onSettings = current?.route == Destinations.Settings
     val hideChrome = onNowPlaying
     val showLockPrompt by lockScreenAuthViewModel.showPrompt.collectAsStateWithLifecycle()
@@ -155,15 +150,6 @@ fun MusicApp(
             snackbarHost = { MusicSnackbarHost(snackbar) },
             bottomBar = {
                 Column {
-                    if (youtubeUrl.isNotBlank()) {
-                        YouTubePlaybackDock(
-                            url = youtubeUrl,
-                            expanded = onSearch,
-                            handleBack = onSearch,
-                            playerState = playerState,
-                            onPauseLocal = playerBarViewModel::pause,
-                        )
-                    }
                     if (!hideChrome && playerState.currentTrack != null) {
                             MiniPlayer(
                                 playerState = playerState,

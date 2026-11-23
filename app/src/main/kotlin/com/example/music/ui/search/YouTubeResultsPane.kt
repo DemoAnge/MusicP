@@ -9,7 +9,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,7 +16,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.music.domain.model.PlaybackSource
 import com.example.music.domain.model.PlayerState
@@ -97,10 +95,13 @@ private object RetainedYouTubeWebView {
     }
 }
 
+fun disposeYouTubeWebView() {
+    RetainedYouTubeWebView.destroy()
+}
+
 @Composable
 fun YouTubePlaybackDock(
     url: String,
-    expanded: Boolean,
     handleBack: Boolean,
     playerState: PlayerState,
     onPauseLocal: () -> Unit,
@@ -126,9 +127,7 @@ fun YouTubePlaybackDock(
     }
 
     AndroidView(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(if (expanded) 280.dp else 96.dp),
+        modifier = modifier.fillMaxWidth(),
         factory = { context ->
             RetainedYouTubeWebView.obtain(context).also { web ->
                 (web.parent as? ViewGroup)?.removeView(web)

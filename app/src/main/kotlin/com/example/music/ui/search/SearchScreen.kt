@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.OndemandVideo
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +49,9 @@ import com.example.music.core.theme.OnBackground
 import com.example.music.core.theme.Accent
 import com.example.music.core.theme.Surface
 import com.example.music.core.theme.SurfaceElevated
+import com.example.music.domain.model.GroupedLocalSearch
 import com.example.music.domain.model.LibraryGroup
+import com.example.music.domain.model.PlaybackSource
 import com.example.music.domain.model.PlayerState
 import com.example.music.domain.model.Track
 import com.example.music.ui.components.AlbumArt
@@ -60,6 +65,7 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val pane by viewModel.pane.collectAsStateWithLifecycle()
     val local by viewModel.local.collectAsStateWithLifecycle()
     val youtubeResults by viewModel.youtubeResults.collectAsStateWithLifecycle()
     val youtubeUrl by viewModel.youtubeUrl.collectAsStateWithLifecycle()
@@ -67,6 +73,14 @@ fun SearchScreen(
     val history by viewModel.history.collectAsStateWithLifecycle()
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val onYouTube = pane == SearchPane.YOUTUBE
+    val brave = viewModel.braveInstalled
+
+    DisposableEffect(onYouTube) {
+        onDispose {
+            if (onYouTube) disposeYouTubeWebView()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -75,20 +89,48 @@ fun SearchScreen(
             .padding(horizontal = 16.dp),
     ) {
         Spacer(Modifier.height(12.dp))
-        Text("Buscar", style = MaterialTheme.typography.headlineSmall, color = OnBackground)
-        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Buscar",
+                style = MaterialTheme.typography.headlineSmall,
+                color = OnBackground,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { viewModel.selectPane(SearchPane.PHONE) }) {
+                Icon(
+                    Icons.Filled.PhoneAndroid,
+                    contentDescription = "Música del teléfono",
+                    tint = if (!onYouTube) Accent else ArtistGray,
+                )
+            }
+            IconButton(onClick = { viewModel.selectPane(SearchPane.YOUTUBE) }) {
+                Icon(
+                    Icons.Filled.OndemandVideo,
+                    contentDescription = "YouTube",
+                    tint = if (onYouTube) Accent else ArtistGray,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = query,
             onValueChange = viewModel::onQueryChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Canciones, artistas, álbumes o YouTube") },
+            placeholder = {
+                Text(
+                    if (onYouTube) "Buscar en YouTube" else "Canciones, artistas o álbumes",
+                )
+            },
             singleLine = true,
             shape = RoundedCornerShape(8.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(
                 onSearch = {
                     focusManager.clearFocus()
-                    viewModel.searchOnYouTube()
+                    if (onYouTube) viewModel.searchOnYouTube()
                 },
             ),
             trailingIcon = {
@@ -111,7 +153,19 @@ fun SearchScreen(
             ),
         )
         Spacer(Modifier.height(12.dp))
-        if (query.isBlank()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        if (onYouTube) {
+            YouTubePane(
+                query = query,
+                braveInstalled = brave,
+                youtubeUrl = youtubeUrl,
+                youtubeResults = youtubeResults,
+                playerState = playerState,
+                onPlay = viewModel::play,
+                onOpenBrave = viewModel::openBraveSearch,
+                onPauseLocal = viewModel::pauseLocal,
+            )
+        } else if (query.isBlank()) {
             HistoryPane(
                 history = history,
                 onSelect = viewModel::applyHistory,
@@ -119,68 +173,141 @@ fun SearchScreen(
                 onClear = viewModel::clearHistory,
             )
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (local.isEmpty) {
-                    item {
-                        Text(
-                            "Sin resultados locales para “$query”.",
-                            color = ArtistGray,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    }
-                }
-                if (local.songs.isNotEmpty()) {
-                    item { SectionLabel("Canciones") }
-                    val visible = if (showAllSongs) local.songs else local.songs.take(SONGS_PREVIEW)
-                    items(visible, key = { "s:${it.id}:${it.mediaUri}" }) { track ->
-                        ResultTrack(track, playerState, viewModel::play, viewModel::playNext)
-                    }
-                    if (!showAllSongs && local.songs.size > SONGS_PREVIEW) {
-                        item {
-                            TextButton(onClick = viewModel::expandSongs) {
-                                Text("Mostrar todas (${local.songs.size})", color = Accent)
-                            }
-                        }
-                    }
-                }
-                if (local.artists.isNotEmpty()) {
-                    item { SectionLabel("Artistas") }
-                    items(local.artists, key = { it.key }) { group ->
-                        SearchGroupRow(group = group, onClick = { viewModel.playGroup(group) })
-                    }
-                }
-                if (local.albums.isNotEmpty()) {
-                    item { SectionLabel("Álbumes") }
-                    items(local.albums, key = { it.key }) { group ->
-                        SearchGroupRow(group = group, onClick = { viewModel.playGroup(group) })
-                    }
-                }
-                if (youtubeResults.isNotEmpty()) {
-                    item { SectionLabel("YouTube") }
-                    items(youtubeResults, key = { "yt:${it.id}" }) { track ->
-                        ResultTrack(track, playerState, viewModel::play, viewModel::playNext)
-                    }
-                }
-                if (youtubeUrl.isNotBlank()) {
-                    item {
-                        Text(
-                            "YouTube está en el panel de abajo. Elige un video: sigue sonando si cambias de pantalla.",
-                            color = ArtistGray,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
-                        )
+            PhoneResults(
+                query = query,
+                local = local,
+                showAllSongs = showAllSongs,
+                playerState = playerState,
+                onPlay = viewModel::play,
+                onPlayNext = viewModel::playNext,
+                onPlayGroup = viewModel::playGroup,
+                onExpandSongs = viewModel::expandSongs,
+            )
+        }
+        }
+    }
+}
+
+@Composable
+private fun PhoneResults(
+    query: String,
+    local: GroupedLocalSearch,
+    showAllSongs: Boolean,
+    playerState: PlayerState,
+    onPlay: (Track) -> Unit,
+    onPlayNext: (Track) -> Unit,
+    onPlayGroup: (LibraryGroup) -> Unit,
+    onExpandSongs: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (local.isEmpty) {
+            item {
+                Text(
+                    "Sin resultados locales para “$query”.",
+                    color = ArtistGray,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+        }
+        if (local.songs.isNotEmpty()) {
+            item { SectionLabel("Canciones") }
+            val visible = if (showAllSongs) local.songs else local.songs.take(SONGS_PREVIEW)
+            items(visible, key = { "s:${it.id}:${it.mediaUri}" }) { track ->
+                ResultTrack(track, playerState, onPlay, onPlayNext)
+            }
+            if (!showAllSongs && local.songs.size > SONGS_PREVIEW) {
+                item {
+                    TextButton(onClick = onExpandSongs) {
+                        Text("Mostrar todas (${local.songs.size})", color = Accent)
                     }
                 }
             }
         }
+        if (local.artists.isNotEmpty()) {
+            item { SectionLabel("Artistas") }
+            items(local.artists, key = { it.key }) { group ->
+                SearchGroupRow(group = group, onClick = { onPlayGroup(group) })
+            }
+        }
+        if (local.albums.isNotEmpty()) {
+            item { SectionLabel("Álbumes") }
+            items(local.albums, key = { it.key }) { group ->
+                SearchGroupRow(group = group, onClick = { onPlayGroup(group) })
+            }
+        }
     }
+}
+
+@Composable
+private fun YouTubePane(
+    query: String,
+    braveInstalled: Boolean,
+    youtubeUrl: String,
+    youtubeResults: List<Track>,
+    playerState: PlayerState,
+    onPlay: (Track) -> Unit,
+    onOpenBrave: () -> Unit,
+    onPauseLocal: () -> Unit,
+) {
+    if (query.isBlank()) {
+        Hint(
+            if (braveInstalled) {
+                "Escribe para buscar en YouTube. Toca un resultado y suena en Brave."
+            } else {
+                "Escribe para buscar en YouTube aquí mismo."
+            },
+        )
+        return
+    }
+    if (braveInstalled) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (youtubeResults.isNotEmpty()) {
+                item { SectionLabel("YouTube") }
+                items(youtubeResults, key = { "yt:${it.id}" }) { track ->
+                    ResultTrack(track, playerState, onPlay) {}
+                }
+            } else {
+                item {
+                    Text(
+                        "Sin coincidencias de la API. Puedes abrir la búsqueda en Brave.",
+                        color = ArtistGray,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+            item {
+                TextButton(onClick = onOpenBrave) {
+                    Text("Buscar “$query” en Brave", color = Accent)
+                }
+            }
+        }
+        return
+    }
+    if (youtubeUrl.isBlank()) {
+        Hint("Cargando YouTube…")
+        return
+    }
+    YouTubePlaybackDock(
+        url = youtubeUrl,
+        handleBack = true,
+        playerState = playerState,
+        onPauseLocal = onPauseLocal,
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(8.dp)),
+    )
 }
 
 @Composable
@@ -191,7 +318,7 @@ private fun HistoryPane(
     onClear: () -> Unit,
 ) {
     if (history.isEmpty()) {
-        Hint("Escribe para buscar en este teléfono. YouTube se abre aquí mismo para elegir qué reproducir.")
+        Hint("Escribe para buscar en este teléfono. El icono de video abre YouTube.")
         return
     }
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -260,7 +387,7 @@ private fun ResultTrack(
         isCurrent = isCurrent,
         isPlaying = isCurrent && playerState.isPlaying,
         onClick = { onPlay(track) },
-        onPlayNext = { onPlayNext(track) },
+        onPlayNext = if (track.source == PlaybackSource.WEB) null else ({ onPlayNext(track) }),
     )
 }
 

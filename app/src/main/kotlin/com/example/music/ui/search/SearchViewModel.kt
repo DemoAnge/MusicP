@@ -1,5 +1,6 @@
 package com.example.music.ui.search
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.music.domain.model.GroupedLocalSearch
@@ -14,7 +15,9 @@ import com.example.music.domain.usecase.ObservePlayerStateUseCase
 import com.example.music.domain.usecase.PlayTrackUseCase
 import com.example.music.domain.usecase.SearchTracksUseCase
 import com.example.music.domain.usecase.SearchYouTubeUseCase
+import com.example.music.player.web.BraveSupport
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,8 +28,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class SearchPane { PHONE, YOUTUBE }
+
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    @ApplicationContext context: Context,
     private val searchTracks: SearchTracksUseCase,
     private val searchYouTube: SearchYouTubeUseCase,
     observePlayerState: ObservePlayerStateUseCase,
@@ -36,8 +42,13 @@ class SearchViewModel @Inject constructor(
     private val inAppYouTube: InAppYouTubeSearch,
 ) : ViewModel() {
 
+    val braveInstalled: Boolean = BraveSupport.installedPackage(context) != null
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
+
+    private val _pane = MutableStateFlow(SearchPane.PHONE)
+    val pane: StateFlow<SearchPane> = _pane.asStateFlow()
 
     private val _local = MutableStateFlow(GroupedLocalSearch())
     val local: StateFlow<GroupedLocalSearch> = _local.asStateFlow()
@@ -76,8 +87,18 @@ class SearchViewModel @Inject constructor(
                 val query = incoming?.trim().orEmpty()
                 if (query.isEmpty()) return@collect
                 inAppYouTube.consume()
-                showInApp(query)
+                showYouTube(query)
             }
+        }
+    }
+
+    fun selectPane(pane: SearchPane) {
+        if (_pane.value == pane) return
+        _pane.value = pane
+        if (pane == SearchPane.YOUTUBE) {
+            refreshYouTube(_query.value)
+        } else {
+            cancelYouTubeLoads()
         }
     }
 
@@ -85,34 +106,19 @@ class SearchViewModel @Inject constructor(
         _query.value = value
         _showAllSongs.value = false
         searchJob?.cancel()
-        youtubeJob?.cancel()
-        pageJob?.cancel()
         if (value.isBlank()) {
-            pageGeneration++
             _local.value = GroupedLocalSearch()
-            _youtubeResults.value = emptyList()
-            publishPage("")
+            clearYouTube()
             return
         }
         searchJob = viewModelScope.launch {
             delay(250)
             _local.value = runCatching { searchTracks(value) }.getOrDefault(GroupedLocalSearch())
         }
-        if (hasYouTubeKey) {
-            youtubeJob = viewModelScope.launch {
-                delay(400)
-                _youtubeResults.value = runCatching { searchYouTube(value) }.getOrDefault(emptyList())
-                    .take(5)
-            }
+        if (_pane.value == SearchPane.YOUTUBE) {
+            refreshYouTube(value)
         } else {
-            _youtubeResults.value = emptyList()
-        }
-        val generation = ++pageGeneration
-        pageJob = viewModelScope.launch {
-            delay(700)
-            if (generation == pageGeneration) {
-                publishPage(YouTubePageLinks.resultsUrl(value))
-            }
+            clearYouTube()
         }
     }
 
@@ -121,7 +127,12 @@ class SearchViewModel @Inject constructor(
     }
 
     fun applyHistory(value: String) {
-        showInApp(value)
+        if (_pane.value == SearchPane.YOUTUBE) {
+            showYouTube(value)
+        } else {
+            onQueryChange(value)
+            rememberQuery(value)
+        }
     }
 
     fun removeHistory(value: String) {
@@ -135,11 +146,19 @@ class SearchViewModel @Inject constructor(
     fun play(track: Track) {
         rememberQuery(_query.value)
         if (track.source == PlaybackSource.WEB) {
+            if (braveInstalled) {
+                viewModelScope.launch {
+                    val queue = _youtubeResults.value.ifEmpty { listOf(track) }
+                    runCatching { playTrack(track, queue) }
+                }
+                return
+            }
             val watch = YouTubePageLinks.videoIdOfMedia(track.mediaUri)
                 ?.let(YouTubePageLinks::watchUrl)
                 .orEmpty()
             if (watch.isNotEmpty()) {
-                pageJob?.cancel()
+                _pane.value = SearchPane.YOUTUBE
+                cancelYouTubeLoads()
                 pageGeneration++
                 publishPage(watch)
             }
@@ -166,32 +185,84 @@ class SearchViewModel @Inject constructor(
     }
 
     fun searchOnYouTube() {
-        val q = _query.value.trim()
-        if (q.isEmpty()) return
-        showInApp(q)
+        showYouTube(_query.value)
     }
 
-    private fun showInApp(value: String) {
+    fun openBraveSearch() {
+        val q = _query.value.trim()
+        if (q.isEmpty() || !braveInstalled) return
+        rememberQuery(q)
+        viewModelScope.launch {
+            val tracks = _youtubeResults.value.ifEmpty {
+                runCatching { searchYouTube(q) }.getOrDefault(emptyList()).take(5)
+            }
+            val queue = tracks.ifEmpty { listOf(searchYouTube.placeholder(q)) }
+            runCatching { playTrack(queue.first(), queue) }
+        }
+    }
+
+    fun pauseLocal() {
+        controls.pause()
+    }
+
+    private fun showYouTube(value: String) {
         val trimmed = value.trim()
-        if (trimmed.isEmpty()) return
-        pageJob?.cancel()
-        pageGeneration++
+        if (trimmed.isEmpty()) {
+            _pane.value = SearchPane.YOUTUBE
+            return
+        }
+        _pane.value = SearchPane.YOUTUBE
         _query.value = trimmed
         _showAllSongs.value = false
-        publishPage(YouTubePageLinks.resultsUrl(trimmed))
         rememberQuery(trimmed)
         searchJob?.cancel()
-        youtubeJob?.cancel()
         searchJob = viewModelScope.launch {
             _local.value = runCatching { searchTracks(trimmed) }.getOrDefault(GroupedLocalSearch())
         }
-        if (hasYouTubeKey) {
-            youtubeJob = viewModelScope.launch {
-                _youtubeResults.value = runCatching { searchYouTube(trimmed) }.getOrDefault(emptyList()).take(5)
-            }
-        } else {
-            _youtubeResults.value = emptyList()
+        refreshYouTube(trimmed)
+    }
+
+    private fun refreshYouTube(value: String) {
+        val trimmed = value.trim()
+        cancelYouTubeLoads()
+        if (trimmed.isEmpty()) {
+            clearYouTube()
+            return
         }
+        if (braveInstalled) {
+            publishPage("")
+            if (hasYouTubeKey) {
+                youtubeJob = viewModelScope.launch {
+                    delay(400)
+                    _youtubeResults.value = runCatching { searchYouTube(trimmed) }
+                        .getOrDefault(emptyList())
+                        .take(5)
+                }
+            } else {
+                _youtubeResults.value = emptyList()
+            }
+            return
+        }
+        _youtubeResults.value = emptyList()
+        val generation = ++pageGeneration
+        pageJob = viewModelScope.launch {
+            delay(300)
+            if (generation == pageGeneration) {
+                publishPage(YouTubePageLinks.resultsUrl(trimmed))
+            }
+        }
+    }
+
+    private fun cancelYouTubeLoads() {
+        youtubeJob?.cancel()
+        pageJob?.cancel()
+    }
+
+    private fun clearYouTube() {
+        cancelYouTubeLoads()
+        pageGeneration++
+        _youtubeResults.value = emptyList()
+        publishPage("")
     }
 
     private fun publishPage(url: String) {
