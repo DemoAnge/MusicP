@@ -1,6 +1,5 @@
 package com.example.music.ui.search
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.music.domain.model.GroupedLocalSearch
@@ -14,10 +13,7 @@ import com.example.music.domain.usecase.ObserveLibraryPrefsUseCase
 import com.example.music.domain.usecase.ObservePlayerStateUseCase
 import com.example.music.domain.usecase.PlayTrackUseCase
 import com.example.music.domain.usecase.SearchTracksUseCase
-import com.example.music.domain.usecase.SearchYouTubeUseCase
-import com.example.music.player.web.BraveSupport
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -32,17 +28,13 @@ enum class SearchPane { PHONE, YOUTUBE }
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
-    @ApplicationContext context: Context,
     private val searchTracks: SearchTracksUseCase,
-    private val searchYouTube: SearchYouTubeUseCase,
     observePlayerState: ObservePlayerStateUseCase,
     private val prefs: ObserveLibraryPrefsUseCase,
     private val playTrack: PlayTrackUseCase,
     private val controls: ControlPlaybackUseCase,
     private val inAppYouTube: InAppYouTubeSearch,
 ) : ViewModel() {
-
-    val braveInstalled: Boolean = BraveSupport.installedPackage(context) != null
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -53,16 +45,11 @@ class SearchViewModel @Inject constructor(
     private val _local = MutableStateFlow(GroupedLocalSearch())
     val local: StateFlow<GroupedLocalSearch> = _local.asStateFlow()
 
-    private val _youtubeResults = MutableStateFlow<List<Track>>(emptyList())
-    val youtubeResults: StateFlow<List<Track>> = _youtubeResults.asStateFlow()
-
     private val _youtubeUrl = MutableStateFlow("")
     val youtubeUrl: StateFlow<String> = _youtubeUrl.asStateFlow()
 
     private val _showAllSongs = MutableStateFlow(false)
     val showAllSongs: StateFlow<Boolean> = _showAllSongs.asStateFlow()
-
-    val hasYouTubeKey: Boolean = searchYouTube.hasApiKey()
 
     val history: StateFlow<List<String>> = prefs.searchHistory().stateIn(
         viewModelScope,
@@ -77,7 +64,6 @@ class SearchViewModel @Inject constructor(
     )
 
     private var searchJob: Job? = null
-    private var youtubeJob: Job? = null
     private var pageJob: Job? = null
     private var pageGeneration = 0
 
@@ -96,7 +82,7 @@ class SearchViewModel @Inject constructor(
         if (_pane.value == pane) return
         _pane.value = pane
         if (pane == SearchPane.YOUTUBE) {
-            refreshYouTube(_query.value)
+            refreshYouTube(_query.value, immediate = true)
         } else {
             cancelYouTubeLoads()
         }
@@ -146,13 +132,6 @@ class SearchViewModel @Inject constructor(
     fun play(track: Track) {
         rememberQuery(_query.value)
         if (track.source == PlaybackSource.WEB) {
-            if (braveInstalled) {
-                viewModelScope.launch {
-                    val queue = _youtubeResults.value.ifEmpty { listOf(track) }
-                    runCatching { playTrack(track, queue) }
-                }
-                return
-            }
             val watch = YouTubePageLinks.videoIdOfMedia(track.mediaUri)
                 ?.let(YouTubePageLinks::watchUrl)
                 .orEmpty()
@@ -188,30 +167,17 @@ class SearchViewModel @Inject constructor(
         showYouTube(_query.value)
     }
 
-    fun openBraveSearch() {
-        val q = _query.value.trim()
-        if (q.isEmpty() || !braveInstalled) return
-        rememberQuery(q)
-        viewModelScope.launch {
-            val tracks = _youtubeResults.value.ifEmpty {
-                runCatching { searchYouTube(q) }.getOrDefault(emptyList()).take(5)
-            }
-            val queue = tracks.ifEmpty { listOf(searchYouTube.placeholder(q)) }
-            runCatching { playTrack(queue.first(), queue) }
-        }
-    }
-
     fun pauseLocal() {
         controls.pause()
     }
 
     private fun showYouTube(value: String) {
         val trimmed = value.trim()
+        _pane.value = SearchPane.YOUTUBE
         if (trimmed.isEmpty()) {
-            _pane.value = SearchPane.YOUTUBE
+            clearYouTube()
             return
         }
-        _pane.value = SearchPane.YOUTUBE
         _query.value = trimmed
         _showAllSongs.value = false
         rememberQuery(trimmed)
@@ -219,49 +185,35 @@ class SearchViewModel @Inject constructor(
         searchJob = viewModelScope.launch {
             _local.value = runCatching { searchTracks(trimmed) }.getOrDefault(GroupedLocalSearch())
         }
-        refreshYouTube(trimmed)
+        refreshYouTube(trimmed, immediate = true)
     }
 
-    private fun refreshYouTube(value: String) {
+    private fun refreshYouTube(value: String, immediate: Boolean = false) {
         val trimmed = value.trim()
         cancelYouTubeLoads()
         if (trimmed.isEmpty()) {
             clearYouTube()
             return
         }
-        if (braveInstalled) {
-            publishPage("")
-            if (hasYouTubeKey) {
-                youtubeJob = viewModelScope.launch {
-                    delay(400)
-                    _youtubeResults.value = runCatching { searchYouTube(trimmed) }
-                        .getOrDefault(emptyList())
-                        .take(5)
-                }
-            } else {
-                _youtubeResults.value = emptyList()
-            }
+        val generation = ++pageGeneration
+        val url = YouTubePageLinks.resultsUrl(trimmed)
+        if (immediate) {
+            publishPage(url)
             return
         }
-        _youtubeResults.value = emptyList()
-        val generation = ++pageGeneration
         pageJob = viewModelScope.launch {
             delay(300)
-            if (generation == pageGeneration) {
-                publishPage(YouTubePageLinks.resultsUrl(trimmed))
-            }
+            if (generation == pageGeneration) publishPage(url)
         }
     }
 
     private fun cancelYouTubeLoads() {
-        youtubeJob?.cancel()
         pageJob?.cancel()
     }
 
     private fun clearYouTube() {
         cancelYouTubeLoads()
         pageGeneration++
-        _youtubeResults.value = emptyList()
         publishPage("")
     }
 

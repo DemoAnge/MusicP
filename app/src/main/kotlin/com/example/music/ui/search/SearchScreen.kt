@@ -67,14 +67,12 @@ fun SearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val pane by viewModel.pane.collectAsStateWithLifecycle()
     val local by viewModel.local.collectAsStateWithLifecycle()
-    val youtubeResults by viewModel.youtubeResults.collectAsStateWithLifecycle()
     val youtubeUrl by viewModel.youtubeUrl.collectAsStateWithLifecycle()
     val showAllSongs by viewModel.showAllSongs.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val onYouTube = pane == SearchPane.YOUTUBE
-    val brave = viewModel.braveInstalled
 
     DisposableEffect(onYouTube) {
         onDispose {
@@ -157,12 +155,8 @@ fun SearchScreen(
         if (onYouTube) {
             YouTubePane(
                 query = query,
-                braveInstalled = brave,
                 youtubeUrl = youtubeUrl,
-                youtubeResults = youtubeResults,
                 playerState = playerState,
-                onPlay = viewModel::play,
-                onOpenBrave = viewModel::openBraveSearch,
                 onPauseLocal = viewModel::pauseLocal,
             )
         } else if (query.isBlank()) {
@@ -248,51 +242,12 @@ private fun PhoneResults(
 @Composable
 private fun YouTubePane(
     query: String,
-    braveInstalled: Boolean,
     youtubeUrl: String,
-    youtubeResults: List<Track>,
     playerState: PlayerState,
-    onPlay: (Track) -> Unit,
-    onOpenBrave: () -> Unit,
     onPauseLocal: () -> Unit,
 ) {
     if (query.isBlank()) {
-        Hint(
-            if (braveInstalled) {
-                "Escribe para buscar en YouTube. Toca un resultado y suena en Brave."
-            } else {
-                "Escribe para buscar en YouTube aquí mismo."
-            },
-        )
-        return
-    }
-    if (braveInstalled) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (youtubeResults.isNotEmpty()) {
-                item { SectionLabel("YouTube") }
-                items(youtubeResults, key = { "yt:${it.id}" }) { track ->
-                    ResultTrack(track, playerState, onPlay) {}
-                }
-            } else {
-                item {
-                    Text(
-                        "Sin coincidencias de la API. Puedes abrir la búsqueda en Brave.",
-                        color = ArtistGray,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
-            }
-            item {
-                TextButton(onClick = onOpenBrave) {
-                    Text("Buscar “$query” en Brave", color = Accent)
-                }
-            }
-        }
+        Hint("Escribe para buscar en YouTube aquí mismo.")
         return
     }
     if (youtubeUrl.isBlank()) {
@@ -318,7 +273,7 @@ private fun HistoryPane(
     onClear: () -> Unit,
 ) {
     if (history.isEmpty()) {
-        Hint("Escribe para buscar en este teléfono. El icono de video abre YouTube.")
+        Hint("Escribe para buscar en este teléfono. El icono de video busca en YouTube aquí mismo.")
         return
     }
     Column(modifier = Modifier.fillMaxWidth()) {
