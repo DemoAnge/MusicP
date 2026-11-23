@@ -328,7 +328,7 @@ fun NowPlayingScreen(
                 )
                 if (!playerState.webBridgeConnected) {
                     Text(
-                        text = "La pestaña del puente se cerró o Shields bloqueó YouTube.",
+                        text = "El puente se cerró.",
                         color = ArtistGray,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
@@ -342,7 +342,7 @@ fun NowPlayingScreen(
                     }
                 } else if (playerState.webNeedsGesture) {
                     Text(
-                        text = "Toca “Activar sonido” en Brave una vez.",
+                        text = "Activa el sonido en Brave.",
                         color = ArtistGray,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,

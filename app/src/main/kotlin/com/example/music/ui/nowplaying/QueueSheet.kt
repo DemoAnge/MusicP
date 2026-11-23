@@ -98,7 +98,7 @@ fun QueueSheet(
         ) {
             Text("Cola", style = MaterialTheme.typography.titleLarge, color = OnBackground)
             Text(
-                text = "${playerState.queue.size} canciones · toca para elegir, mantén pulsado y arrastra",
+                text = "${playerState.queue.size} canciones",
                 style = MaterialTheme.typography.bodyMedium,
                 color = ArtistGray,
             )

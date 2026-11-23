@@ -8,7 +8,6 @@ import com.example.music.domain.model.LocalAudioPrefs
 import com.example.music.domain.usecase.ControlPlaybackUseCase
 import com.example.music.domain.usecase.IgnoreFolderUseCase
 import com.example.music.domain.usecase.ObserveLibraryPrefsUseCase
-import com.example.music.domain.usecase.SearchYouTubeUseCase
 import com.example.music.player.web.BraveSupport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,12 +23,9 @@ class SettingsViewModel @Inject constructor(
     private val prefs: ObserveLibraryPrefsUseCase,
     private val ignoreFolder: IgnoreFolderUseCase,
     private val controls: ControlPlaybackUseCase,
-    searchYouTube: SearchYouTubeUseCase,
 ) : ViewModel() {
 
     val braveInstalled: Boolean = BraveSupport.installedPackage(context) != null
-    val bravePackage: String? = BraveSupport.installedPackage(context)
-    val hasYouTubeKey: Boolean = searchYouTube.hasApiKey()
 
     val preferBrave: StateFlow<Boolean> = prefs.preferBrave().stateIn(
         viewModelScope,

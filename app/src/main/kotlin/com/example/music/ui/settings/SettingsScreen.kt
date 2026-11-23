@@ -84,14 +84,10 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
         Spacer(Modifier.height(16.dp))
-        Text("Brave y YouTube", style = MaterialTheme.typography.titleMedium, color = OnBackground)
+        Text("Brave", style = MaterialTheme.typography.titleMedium, color = OnBackground)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = if (viewModel.braveInstalled) {
-                "Brave está instalado${viewModel.bravePackage?.let { " ($it)" }.orEmpty()}."
-            } else {
-                "Brave no está en este teléfono. Instálalo para reproducir YouTube bajo el mando de la app."
-            },
+            text = if (viewModel.braveInstalled) "Instalado" else "No instalado",
             color = ArtistGray,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -104,56 +100,32 @@ fun SettingsScreen(
                 Text("Instalar Brave")
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Reproducir web en Brave", color = OnBackground, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Si está apagado, se abre el navegador predeterminado.",
-                    color = ArtistGray,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            Text(
+                "Web en Brave",
+                color = OnBackground,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
             Switch(
                 checked = preferBrave,
                 onCheckedChange = viewModel::setPreferBrave,
                 colors = SwitchDefaults.colors(checkedTrackColor = Accent),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         Button(
             onClick = viewModel::reopenBridge,
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnBackground),
         ) {
-            Text("Toca para reabrir puente")
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Checklist del puente", style = MaterialTheme.typography.titleSmall, color = OnBackground)
-        Spacer(Modifier.height(6.dp))
-        listOf(
-            "Deja la pestaña del puente abierta en Brave",
-            "Shields: permite YouTube en esa página",
-            "Un toque en «Activar sonido» por sesión",
-            "IFrame oficial: la app no graba el audio",
-        ).forEach { line ->
-            Text(
-                text = "• $line",
-                color = ArtistGray,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
+            Text("Reabrir puente")
         }
         Spacer(Modifier.height(24.dp))
         Text("Reproducción", style = MaterialTheme.typography.titleMedium, color = OnBackground)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Velocidad solo en audio local. YouTube en Brave sigue a 1×.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodyMedium,
-        )
         Spacer(Modifier.height(8.dp))
         Text("Música", color = OnBackground, style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(4.dp))
@@ -165,24 +137,16 @@ fun SettingsScreen(
         Spacer(Modifier.height(16.dp))
         ScanSwitch(
             title = "Normalizar volumen",
-            body = "Usa ReplayGain del archivo si existe. En Android 15+ el codec de loudness también ayuda. Off deja el nivel original.",
             checked = localAudio.normalizeVolume,
             onCheckedChange = viewModel::setNormalizeVolume,
         )
         ScanSwitch(
             title = "Fundido corto",
-            body = "Cruza ~0,4 s entre pistas. Off mantiene el empalme gapless de álbum.",
             checked = localAudio.crossfadeEnabled,
             onCheckedChange = viewModel::setCrossfadeEnabled,
         )
         Spacer(Modifier.height(12.dp))
         Text("Ecualizador", color = OnBackground, style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Tres presets. Off por defecto. Solo audio local.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodySmall,
-        )
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -211,56 +175,34 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         Text("Manos libres", style = MaterialTheme.typography.titleMedium, color = OnBackground)
         Spacer(Modifier.height(8.dp))
-        Text(
-            "El micrófono en biblioteca y Ahora suena te escucha al tocarlo. Di «pon [canción]», «quiero esta», «temporizador 15». Se apaga a los 15 s. El temporizador de sueño está en Ahora suena.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(12.dp))
         ScanSwitch(
-            title = "Modo karaoke",
-            body = "Línea actual enorme en Ahora suena.",
+            title = "Karaoke",
             checked = karaoke,
             onCheckedChange = viewModel::setKaraoke,
         )
         Spacer(Modifier.height(24.dp))
         Text("Biblioteca", style = MaterialTheme.typography.titleMedium, color = OnBackground)
         Spacer(Modifier.height(8.dp))
-        Text(
-            "El escáner no copia archivos. Podcasts y audiolibros se detectan por carpeta, mime (m4b) o duración larga con “podcast”/“audiolibro” en el título.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(12.dp))
         ScanSwitch(
-            title = "Mostrar carpetas ocultas",
-            body = "Incluye carpetas que empiezan por “.” y las que ocultaste con el ojo tachado.",
+            title = "Mostrar ocultas",
             checked = scanPrefs.showHidden,
             onCheckedChange = viewModel::setShowHidden,
         )
         ScanSwitch(
-            title = "Mostrar podcasts",
-            body = "Carpeta Podcasts o más de 20 min con “podcast” en el nombre.",
+            title = "Podcasts",
             checked = scanPrefs.showPodcasts,
             onCheckedChange = viewModel::setShowPodcasts,
         )
         ScanSwitch(
-            title = "Mostrar audiolibros",
-            body = "Carpeta Audiolibros, archivos m4b o más de 30 min con “audiolibro” en el nombre.",
+            title = "Audiolibros",
             checked = scanPrefs.showAudiobooks,
             onCheckedChange = viewModel::setShowAudiobooks,
         )
         Spacer(Modifier.height(16.dp))
-        Text("Carpetas ocultas", style = MaterialTheme.typography.titleSmall, color = OnBackground)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Oculta una carpeta desde su pantalla (icono de ojo tachado). Aquí las vuelves a mostrar una a una.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Text("Ocultas", style = MaterialTheme.typography.titleSmall, color = OnBackground)
         if (ignoredFolders.isEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Ninguna carpeta oculta.", color = ArtistGray, style = MaterialTheme.typography.bodySmall)
+            Text("Ninguna.", color = ArtistGray, style = MaterialTheme.typography.bodySmall)
         } else {
             ignoredFolders.sorted().forEach { path ->
                 Row(
@@ -286,25 +228,6 @@ fun SettingsScreen(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Text("Búsqueda de YouTube", style = MaterialTheme.typography.titleMedium, color = OnBackground)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (viewModel.hasYouTubeKey) {
-                "Hay una clave de YouTube Data API v3 en local.properties. La búsqueda web usa resultados oficiales."
-            } else {
-                "Sin YOUTUBE_API_KEY en local.properties la app no lista videos. " +
-                    "Escribe esa clave tú (no la pegues en el código) y recompila, o pega el enlace en la pestaña de Brave."
-            },
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "El audio web suena en el navegador. La app no extrae ni descarga ese audio.",
-            color = ArtistGray,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -312,9 +235,9 @@ fun SettingsScreen(
 @Composable
 private fun ScanSwitch(
     title: String,
-    body: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    body: String = "",
 ) {
     Row(
         modifier = Modifier
@@ -324,7 +247,9 @@ private fun ScanSwitch(
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, color = OnBackground, style = MaterialTheme.typography.titleSmall)
-            Text(body, color = ArtistGray, style = MaterialTheme.typography.bodySmall)
+            if (body.isNotBlank()) {
+                Text(body, color = ArtistGray, style = MaterialTheme.typography.bodySmall)
+            }
         }
         Switch(
             checked = checked,

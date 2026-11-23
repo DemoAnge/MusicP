@@ -168,7 +168,6 @@ fun SearchScreen(
             )
         } else {
             PhoneResults(
-                query = query,
                 local = local,
                 showAllSongs = showAllSongs,
                 playerState = playerState,
@@ -184,7 +183,6 @@ fun SearchScreen(
 
 @Composable
 private fun PhoneResults(
-    query: String,
     local: GroupedLocalSearch,
     showAllSongs: Boolean,
     playerState: PlayerState,
@@ -203,7 +201,7 @@ private fun PhoneResults(
         if (local.isEmpty) {
             item {
                 Text(
-                    "Sin resultados locales para “$query”.",
+                    "Sin resultados.",
                     color = ArtistGray,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -247,7 +245,7 @@ private fun YouTubePane(
     onPauseLocal: () -> Unit,
 ) {
     if (query.isBlank()) {
-        Hint("Escribe para buscar en YouTube aquí mismo.")
+        Hint("Escribe para buscar.")
         return
     }
     if (youtubeUrl.isBlank()) {
@@ -273,7 +271,7 @@ private fun HistoryPane(
     onClear: () -> Unit,
 ) {
     if (history.isEmpty()) {
-        Hint("Escribe para buscar en este teléfono. El icono de video busca en YouTube aquí mismo.")
+        Hint("Escribe para buscar.")
         return
     }
     Column(modifier = Modifier.fillMaxWidth()) {
