@@ -1,7 +1,9 @@
 package com.example.music.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,7 +38,9 @@ import com.example.music.core.theme.SurfaceElevated
 import com.example.music.domain.model.PlaybackSource
 import com.example.music.domain.model.PlayerState
 import com.example.music.domain.player.WebBridgeOps
+import com.example.music.ui.share.TrackShare
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(
     playerState: PlayerState,
@@ -48,6 +53,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
 ) {
     val track = playerState.currentTrack
+    val context = LocalContext.current
     val palette = rememberArtworkPalette(track)
     if (track == null) return
     val web = track.source == PlaybackSource.WEB
@@ -90,7 +96,10 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(onClick = onOpenNowPlaying),
+                    .combinedClickable(
+                        onClick = onOpenNowPlaying,
+                        onLongClick = { TrackShare.share(context, track) },
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AlbumArt(track = track, size = 48.dp)

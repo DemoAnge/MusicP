@@ -398,6 +398,8 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { runCatching { ignoreFolder.restore(path) } }
     }
 
+    fun selectedForShare(): List<Track> = selectedTracks()
+
     fun enterSelection() {
         selecting.value = true
     }

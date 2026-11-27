@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ import com.example.music.domain.model.PlayerState
 import com.example.music.domain.model.Track
 import com.example.music.ui.components.AlbumArt
 import com.example.music.ui.library.TrackRow
+import com.example.music.ui.share.TrackShare
 
 private const val SONGS_PREVIEW = 8
 
@@ -334,12 +336,14 @@ private fun ResultTrack(
     onPlay: (Track) -> Unit,
     onPlayNext: (Track) -> Unit,
 ) {
+    val context = LocalContext.current
     val isCurrent = playerState.currentTrack?.id == track.id
     TrackRow(
         track = track,
         isCurrent = isCurrent,
         isPlaying = isCurrent && playerState.isPlaying,
         onClick = { onPlay(track) },
+        onLongClick = { TrackShare.share(context, track) },
         onPlayNext = if (track.source == PlaybackSource.WEB) null else ({ onPlayNext(track) }),
     )
 }

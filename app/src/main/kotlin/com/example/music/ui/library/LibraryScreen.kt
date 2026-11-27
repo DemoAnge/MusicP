@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
@@ -118,6 +119,7 @@ import com.example.music.ui.components.MusicSnackbarHost
 import com.example.music.ui.components.PlayingBars
 import com.example.music.ui.components.formatBytes
 import com.example.music.ui.components.formatMs
+import com.example.music.ui.share.TrackShare
 import com.example.music.ui.voice.VoiceMicButton
 import com.example.music.ui.voice.rememberActivityVoiceViewModel
 
@@ -263,6 +265,13 @@ fun LibraryScreen(
 
     val showSize = ui.sort == SortMode.SIZE_LARGE || ui.sort == SortMode.SIZE_SMALL
 
+    fun shareTracks(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        if (!TrackShare.share(context, tracks)) {
+            pagerScope.launch { snackbar.showSnackbar("No se puede compartir") }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -364,6 +373,16 @@ fun LibraryScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.PlaylistAdd,
                             contentDescription = "Agregar a la cola de reproducción",
+                            tint = if (ui.selectedIds.isEmpty()) ArtistGray else OnBackground,
+                        )
+                    }
+                    IconButton(
+                        onClick = { shareTracks(viewModel.selectedForShare()) },
+                        enabled = ui.selectedIds.isNotEmpty(),
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = "Compartir",
                             tint = if (ui.selectedIds.isEmpty()) ArtistGray else OnBackground,
                         )
                     }
@@ -544,7 +563,7 @@ fun LibraryScreen(
                             onSeeLiked = { viewModel.setBrowse(BrowseMode.FAVORITES) },
                             onSeeAlbums = { viewModel.setBrowse(BrowseMode.ALBUMS) },
                             onSeePlaylists = { viewModel.setBrowse(BrowseMode.PLAYLISTS) },
-                            onMore = { menuTrack = it },
+                            onShare = { shareTracks(listOf(it)) },
                             onRefresh = viewModel::loadTracks,
                         )
                     }
@@ -723,8 +742,11 @@ fun LibraryScreen(
                                                 else viewModel.play(track)
                                             },
                                             onLongClick = {
-                                                if (ui.selecting) viewModel.toggleSelectTrack(track.id)
-                                                else viewModel.startSelection(track.id)
+                                                when {
+                                                    ui.selecting || ui.pickingForPlaylist ->
+                                                        viewModel.toggleSelectTrack(track.id)
+                                                    else -> shareTracks(listOf(track))
+                                                }
                                             },
                                             onToggleFavorite = { viewModel.toggleLiked(track.id) },
                                             onPlayNext = { viewModel.playNext(track) },
@@ -943,6 +965,14 @@ fun LibraryScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                SheetAction("Compartir") {
+                    shareTracks(listOf(track))
+                    menuTrack = null
+                }
+                SheetAction("Seleccionar") {
+                    viewModel.startSelection(track.id)
+                    menuTrack = null
+                }
                 SheetAction("Reproducir a continuación") {
                     viewModel.playNext(track)
                     menuTrack = null
@@ -1157,7 +1187,7 @@ private fun HomeLibrary(
     onSeeLiked: () -> Unit,
     onSeeAlbums: () -> Unit,
     onSeePlaylists: () -> Unit,
-    onMore: (Track) -> Unit,
+    onShare: (Track) -> Unit,
     onRefresh: () -> Unit,
 ) {
     if (ui.homeRecents.isEmpty() && ui.homeLiked.isEmpty() && ui.homeAlbums.isEmpty()) {
@@ -1178,13 +1208,13 @@ private fun HomeLibrary(
         if (ui.homeRecents.isNotEmpty()) {
             item {
                 HomeSectionTitle("Recientes", onSeeAll = onSeeRecents)
-                HomeTrackRow(ui.homeRecents, playerState, ui.favoriteIds, onPlay, onMore)
+                HomeTrackRow(ui.homeRecents, playerState, ui.favoriteIds, onPlay, onShare)
             }
         }
         if (ui.homeLiked.isNotEmpty()) {
             item {
                 HomeSectionTitle("Queridas", onSeeAll = onSeeLiked)
-                HomeTrackRow(ui.homeLiked, playerState, ui.favoriteIds, onPlay, onMore)
+                HomeTrackRow(ui.homeLiked, playerState, ui.favoriteIds, onPlay, onShare)
             }
         }
         if (ui.playlists.isNotEmpty()) {
@@ -1227,20 +1257,24 @@ private fun HomeSectionTitle(title: String, onSeeAll: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeTrackRow(
     tracks: List<Track>,
     playerState: com.example.music.domain.model.PlayerState,
     favoriteIds: Set<String>,
     onPlay: (Track) -> Unit,
-    onMore: (Track) -> Unit,
+    onShare: (Track) -> Unit,
 ) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(tracks, key = { it.id }) { track ->
             Column(
                 modifier = Modifier
                     .width(120.dp)
-                    .clickable { onPlay(track) },
+                    .combinedClickable(
+                        onClick = { onPlay(track) },
+                        onLongClick = { onShare(track) },
+                    ),
             ) {
                 Box {
                     AlbumArt(track = track, size = 120.dp)

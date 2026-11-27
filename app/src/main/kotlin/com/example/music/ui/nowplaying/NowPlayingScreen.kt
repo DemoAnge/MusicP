@@ -2,6 +2,7 @@ package com.example.music.ui.nowplaying
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -57,7 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,10 +82,13 @@ import com.example.music.domain.model.PlaybackSource
 import com.example.music.domain.model.PlayerState
 import com.example.music.domain.model.RepeatMode
 import com.example.music.domain.model.SleepOption
+import com.example.music.domain.model.Track
 import com.example.music.domain.player.LyricsDisplayOps
 import com.example.music.domain.player.LyricsTimingOps
+import com.example.music.domain.player.ShareTracksOps
 import com.example.music.domain.player.WebBridgeOps
 import com.example.music.ui.components.AlbumArt
+import com.example.music.ui.share.TrackShare
 import com.example.music.ui.components.ThinSeekBar
 import com.example.music.ui.components.rememberArtworkPalette
 import com.example.music.ui.components.formatMs
@@ -108,6 +115,7 @@ fun NowPlayingScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     val track = playerState.currentTrack
+    val context = LocalContext.current
     val palette = rememberArtworkPalette(track)
     LaunchedEffect(openQueue) {
         if (openQueue) {
@@ -215,6 +223,17 @@ fun NowPlayingScreen(
                     )
                 }
                 IconButton(
+                    onClick = { TrackShare.share(context, track) },
+                    modifier = Modifier.size(48.dp),
+                    enabled = ShareTracksOps.canShare(track),
+                ) {
+                    Icon(
+                        Icons.Filled.Share,
+                        contentDescription = "Compartir",
+                        tint = if (ShareTracksOps.canShare(track)) OnBackground else ArtistGray,
+                    )
+                }
+                IconButton(
                     onClick = viewModel::toggleLyrics,
                     modifier = Modifier.size(48.dp),
                     enabled = hasLyrics,
@@ -239,7 +258,11 @@ fun NowPlayingScreen(
             }
 
             if (lyricsOpen) {
-                AlbumArt(track = track, size = artSize)
+                AlbumArt(
+                    track = track,
+                    size = artSize,
+                    modifier = Modifier.shareOnLongPress(track),
+                )
                 Spacer(Modifier.height(8.dp))
                 if (lines.isNotEmpty()) {
                     LyricsOffsetRow(
@@ -291,7 +314,11 @@ fun NowPlayingScreen(
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AlbumArt(track = track, size = artSize)
+                    AlbumArt(
+                        track = track,
+                        size = artSize,
+                        modifier = Modifier.shareOnLongPress(track),
+                    )
                 }
             }
 
@@ -642,5 +669,13 @@ private fun SyncedLyricsView(
                     .padding(vertical = 6.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun Modifier.shareOnLongPress(track: Track): Modifier {
+    val context = LocalContext.current
+    return pointerInput(track.id, track.mediaUri) {
+        detectTapGestures(onLongPress = { TrackShare.share(context, track) })
     }
 }
