@@ -20,6 +20,7 @@ class FakeLibraryPrefsRepository : LibraryPrefsRepository {
     private val audio = MutableStateFlow(LocalAudioPrefs())
     private val lyricsOffsets = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val karaoke = MutableStateFlow(false)
+    private val announceTracks = MutableStateFlow(false)
     private var nextId = 1
 
     override fun observeFavoriteIds() = favorites
@@ -176,5 +177,11 @@ class FakeLibraryPrefsRepository : LibraryPrefsRepository {
 
     override suspend fun setKaraoke(enabled: Boolean) {
         karaoke.value = enabled
+    }
+
+    override fun observeAnnounceTracks() = announceTracks
+
+    override suspend fun setAnnounceTracks(enabled: Boolean) {
+        announceTracks.value = enabled
     }
 }

@@ -42,6 +42,7 @@ class LibraryPrefsRepositoryImpl @Inject constructor(
     private val localAudio = MutableStateFlow(readLocalAudio())
     private val lyricsOffsets = MutableStateFlow(readLyricsOffsets())
     private val karaoke = MutableStateFlow(prefs.getBoolean(KEY_KARAOKE, false))
+    private val announceTracks = MutableStateFlow(prefs.getBoolean(KEY_ANNOUNCE_TRACKS, false))
 
     override fun observeFavoriteIds(): Flow<Set<String>> = favorites.asStateFlow()
 
@@ -324,6 +325,15 @@ class LibraryPrefsRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun observeAnnounceTracks(): Flow<Boolean> = announceTracks.asStateFlow()
+
+    override suspend fun setAnnounceTracks(enabled: Boolean) {
+        mutex.withLock {
+            announceTracks.value = enabled
+            prefs.edit().putBoolean(KEY_ANNOUNCE_TRACKS, enabled).apply()
+        }
+    }
+
     private suspend fun updateLocalAudio(transform: (LocalAudioPrefs) -> LocalAudioPrefs) {
         mutex.withLock {
             val next = transform(localAudio.value)
@@ -393,6 +403,7 @@ class LibraryPrefsRepositoryImpl @Inject constructor(
         const val KEY_EQ_PRESET = "eq_preset"
         const val KEY_LYRICS_OFFSETS = "lyrics_offsets_json"
         const val KEY_KARAOKE = "karaoke_mode"
+        const val KEY_ANNOUNCE_TRACKS = "announce_tracks"
         const val MAX_RECENTS = 80
         const val MAX_SEARCH_HISTORY = 12
     }

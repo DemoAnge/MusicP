@@ -63,6 +63,12 @@ class SettingsViewModel @Inject constructor(
         false,
     )
 
+    val announceTracks: StateFlow<Boolean> = prefs.announceTracks().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        false,
+    )
+
     fun unignoreFolder(path: String) {
         viewModelScope.launch { runCatching { ignoreFolder.restore(path) } }
     }
@@ -105,6 +111,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setKaraoke(enabled: Boolean) {
         viewModelScope.launch { runCatching { prefs.setKaraoke(enabled) } }
+    }
+
+    fun setAnnounceTracks(enabled: Boolean) {
+        viewModelScope.launch { runCatching { prefs.setAnnounceTracks(enabled) } }
     }
 
     fun reopenBridge() = controls.reopenWebBridge()

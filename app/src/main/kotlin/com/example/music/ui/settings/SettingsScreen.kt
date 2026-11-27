@@ -51,6 +51,7 @@ fun SettingsScreen(
     val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
     val localAudio by viewModel.localAudio.collectAsStateWithLifecycle()
     val karaoke by viewModel.karaoke.collectAsStateWithLifecycle()
+    val announceTracks by viewModel.announceTracks.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
 
     Column(
@@ -175,6 +176,11 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         Text("Manos libres", style = MaterialTheme.typography.titleMedium, color = OnBackground)
         Spacer(Modifier.height(8.dp))
+        ScanSwitch(
+            title = "Anunciar canción",
+            checked = announceTracks,
+            onCheckedChange = viewModel::setAnnounceTracks,
+        )
         ScanSwitch(
             title = "Karaoke",
             checked = karaoke,

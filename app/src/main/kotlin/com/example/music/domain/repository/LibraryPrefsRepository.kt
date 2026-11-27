@@ -45,4 +45,6 @@ interface LibraryPrefsRepository {
     suspend fun setLyricsOffset(trackId: String, offsetMs: Long)
     fun observeKaraoke(): Flow<Boolean>
     suspend fun setKaraoke(enabled: Boolean)
+    fun observeAnnounceTracks(): Flow<Boolean>
+    suspend fun setAnnounceTracks(enabled: Boolean)
 }

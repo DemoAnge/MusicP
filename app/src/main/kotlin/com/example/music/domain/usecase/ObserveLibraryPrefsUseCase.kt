@@ -35,4 +35,6 @@ class ObserveLibraryPrefsUseCase @Inject constructor(
     suspend fun setLyricsOffset(trackId: String, offsetMs: Long) = prefs.setLyricsOffset(trackId, offsetMs)
     fun karaoke() = prefs.observeKaraoke()
     suspend fun setKaraoke(enabled: Boolean) = prefs.setKaraoke(enabled)
+    fun announceTracks() = prefs.observeAnnounceTracks()
+    suspend fun setAnnounceTracks(enabled: Boolean) = prefs.setAnnounceTracks(enabled)
 }
